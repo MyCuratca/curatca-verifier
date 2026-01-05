@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CURATCA Membership Verification</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; max-width: 520px; margin: 0 auto; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    .status { font-weight: bold; padding: 6px 10px; border-radius: 8px; display: inline-block; }
+    .ok { background: #e8f5e9; }
+    .bad { background: #ffebee; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <h2>CURATCA Membership Verification</h2>
+  <div class="card">
+    <div id="result" class="muted">Loading…</div>
+  </div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const mid = params.get("mid");
+
+  const result = document.getElementById("result");
+
+  if (!mid) {
+    result.innerHTML = "<p><b>Invalid link.</b><br/>No membership number provided.</p>";
+    throw new Error("Missing mid");
+  }
+
+  // TODO: Replace with your Supabase Edge Function endpoint
+  const VERIFY_URL = "YOUR_VERIFY_ENDPOINT?mid=" + encodeURIComponent(mid);
+
+  async function run() {
+    try {
+      const res = await fetch(VERIFY_URL, { method: "GET" });
+      if (!res.ok) throw new Error("Verifier returned " + res.status);
+      const data = await res.json();
+
+      // Expected data:
+      // { valid: true/false, full_name, membership_number, membership_status, expiration_date }
+      if (!data.valid) {
+        result.innerHTML = `<p class="status bad">INVALID</p>
+          <p><b>Membership not found</b></p>
+          <p class="muted">Membership # scanned: ${mid}</p>`;
+        return;
+      }
+
+      const status = (data.membership_status || "").toLowerCase();
+      const isActive = status === "active";
+      const badgeClass = isActive ? "ok" : "bad";
+      const badgeText = (data.membership_status || "UNKNOWN").toUpperCase();
+
+      result.innerHTML = `
+        <p class="status ${badgeClass}">${badgeText}</p>
+        <p><b>${data.full_name || "Member"}</b></p>
+        <p>Membership #: <b>${data.membership_number || mid}</b></p>
+        <p>Valid until: <b>${data.expiration_date || "N/A"}</b></p>
+        <p class="muted">This page verifies membership status for CURATCA.</p>
+      `;
+    } catch (e) {
+      result.innerHTML = `<p class="status bad">ERROR</p>
+        <p>Could not verify membership right now.</p>
+        <p class="muted">${e.message}</p>`;
+    }
+  }
+
+  run();
+</script>
+</body>
+</html>
